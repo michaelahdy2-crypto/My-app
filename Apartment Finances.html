@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Apartment Finances">
+<title>Apartment Finances</title>
+<style>
+:root{--bg:#f4f1ea;--card:#fff;--text:#1d2420;--muted:#6b7570;--line:#e3ded2;--add:#1f7a4d;--sub:#b3402e;--accent:#23403a;--on:#fff;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141815;--card:#1e2420;--text:#eceee9;--muted:#98a29b;--line:#2f3832;--add:#4cc38a;--sub:#ef7c68;--accent:#2d5a4f;--on:#fff}}
+:root[data-theme="dark"]{--bg:#141815;--card:#1e2420;--text:#eceee9;--muted:#98a29b;--line:#2f3832;--add:#4cc38a;--sub:#ef7c68;--accent:#2d5a4f;--on:#fff}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;line-height:1.5;padding:16px;max-width:520px;margin:0 auto}
+h1{font-size:20px;margin:4px 0 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+.total{background:var(--accent);color:var(--on);border:0;text-align:center}
+.total small{opacity:.8;display:block}
+.total .num{font-size:36px;font-weight:700;margin:4px 0}
+.row{display:flex;justify-content:space-between;font-size:14px;opacity:.9;margin-top:4px}
+h2{font-size:16px;margin:0 0 10px}
+.add h2{color:var(--add)}.sub h2{color:var(--sub)}
+input{width:100%;font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:8px}
+button{font:inherit;border:0;border-radius:10px;padding:12px;width:100%;color:#fff;font-weight:600;cursor:pointer}
+.b-add{background:var(--add)}.b-sub{background:var(--sub)}.b-set{background:var(--accent)}
+.item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
+.item:first-child{border-top:0}
+.item .n{font-size:13px;color:var(--muted)}
+.amt{font-weight:700;white-space:nowrap}
+.amt.a{color:var(--add)}.amt.s{color:var(--sub)}
+.x{background:none;color:var(--muted);width:auto;padding:4px 8px;font-size:18px}
+.empty{color:var(--muted);font-size:14px;text-align:center;margin:0}
+.warn{color:var(--sub);font-size:13px;min-height:18px;margin:0 0 6px}
+</style>
+</head>
+<body>
+<h1>🏠 Apartment Finances</h1>
+
+<div class="card total">
+  <small>الباقي</small>
+  <div class="num" id="rem">0</div>
+  <div class="row"><span>المبلغ الأساسي</span><span id="tb">0</span></div>
+  <div class="row"><span>إجمالي الإضافات</span><span id="ta">0</span></div>
+  <div class="row"><span>إجمالي الخصومات</span><span id="ts">0</span></div>
+</div>
+
+<div class="card">
+  <h2>المبلغ الأساسي</h2>
+  <input id="baseAmt" type="number" inputmode="decimal" placeholder="المبلغ الكلي بالجنيه">
+  <input id="baseNote" type="text" placeholder="تعليق: ده مبلغ إيه؟">
+  <button class="b-set" id="setBase">حفظ المبلغ الأساسي</button>
+</div>
+
+<div class="card add">
+  <h2>＋ إضافة فلوس</h2>
+  <input id="aAmt" type="number" inputmode="decimal" placeholder="المبلغ">
+  <input id="aNote" type="text" placeholder="تعليق: الفلوس دي بتاعة إيه؟">
+  <p class="warn" id="aWarn"></p>
+  <button class="b-add" id="aBtn">إضافة</button>
+</div>
+
+<div class="card sub">
+  <h2>－ خصم فلوس</h2>
+  <input id="sAmt" type="number" inputmode="decimal" placeholder="المبلغ">
+  <input id="sNote" type="text" placeholder="تعليق: اتصرفت على إيه؟">
+  <p class="warn" id="sWarn"></p>
+  <button class="b-sub" id="sBtn">خصم</button>
+</div>
+
+<div class="card">
+  <h2>السجل</h2>
+  <div id="list"></div>
+</div>
+
+<script>
+var KEY='apartment-finances-v1';
+var S={base:0,baseNote:'',items:[]};
+try{var raw=localStorage.getItem(KEY);if(raw){var p=JSON.parse(raw);if(p&&Array.isArray(p.items)){S=p}}}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function $(id){return document.getElementById(id)}
+function fmt(n){return Number(n).toLocaleString('en-US',{maximumFractionDigits:2})+' ج.م'}
+function esc(t){var d=document.createElement('div');d.textContent=t;return d.innerHTML}
+function render(){
+  var a=0,s=0;
+  S.items.forEach(function(i){if(i.type==='a')a+=i.amt;else s+=i.amt});
+  var r=S.base+a-s;
+  $('rem').textContent=fmt(r);
+  $('tb').textContent=fmt(S.base);
+  $('ta').textContent=fmt(a);
+  $('ts').textContent=fmt(s);
+  var h='';
+  if(S.baseNote||S.base){h+='<div class="item"><div><div>المبلغ الأساسي</div><div class="n">'+esc(S.baseNote||'')+'</div></div><div class="amt">'+fmt(S.base)+'</div></div>'}
+  S.items.slice().reverse().forEach(function(i){
+    h+='<div class="item"><div style="flex:1"><div>'+(i.type==='a'?'إضافة':'خصم')+'</div><div class="n">'+esc(i.note)+' · '+esc(i.date)+'</div></div>'
+     +'<div class="amt '+i.type+'">'+(i.type==='a'?'+':'−')+fmt(i.amt)+'</div>'
+     +'<button class="x" data-id="'+i.id+'" aria-label="حذف">✕</button></div>';
+  });
+  $('list').innerHTML=h||'<p class="empty">مفيش حاجة لسه</p>';
+}
+function today(){var d=new Date();return d.getDate()+'/'+(d.getMonth()+1)+'/'+d.getFullYear()}
+function addItem(type,amtId,noteId,warnId){
+  var amt=parseFloat($(amtId).value),note=$(noteId).value.trim();
+  if(!(amt>0)){$(warnId).textContent='اكتب مبلغ صحيح';return}
+  if(!note){$(warnId).textContent='اكتب تعليق يوضح الفلوس دي بتاعة إيه';return}
+  $(warnId).textContent='';
+  S.items.push({id:Date.now(),type:type,amt:amt,note:note,date:today()});
+  $(amtId).value='';$(noteId).value='';
+  save();render();
+}
+$('setBase').onclick=function(){
+  var v=parseFloat($('baseAmt').value);
+  if(isNaN(v)||v<0)return;
+  S.base=v;S.baseNote=$('baseNote').value.trim();
+  $('baseAmt').value='';$('baseNote').value='';
+  save();render();
+};
+$('aBtn').onclick=function(){addItem('a','aAmt','aNote','aWarn')};
+$('sBtn').onclick=function(){addItem('s','sAmt','sNote','sWarn')};
+$('list').onclick=function(e){
+  var id=e.target.getAttribute&&e.target.getAttribute('data-id');
+  if(!id)return;
+  S.items=S.items.filter(function(i){return String(i.id)!==id});
+  save();render();
+};
+render();
+</script>
+</body>
+</html>
